@@ -1,0 +1,12 @@
+
+/.vscode/
+*.user
+
+/build/
+*.o
+*.a
+*.so
+*.lib
+*.dll
+*.exe
+bgsub
