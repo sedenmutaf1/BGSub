@@ -8,6 +8,8 @@ find_package(OpenCV REQUIRED)
 
 add_executable(bgsub 
 main.cpp
-FrameDifferencing.cpp)
+FrameDifferencing.cpp
+RunningAverage.cpp
+GaussianRunningAverage.cpp)
 target_link_libraries(bgsub PRIVATE ${OpenCV_LIBS})
 target_compile_features(bgsub PRIVATE cxx_std_11)
