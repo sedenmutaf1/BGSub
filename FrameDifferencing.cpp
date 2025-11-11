@@ -1,48 +1,61 @@
 #include "FrameDifferencing.h"
 #include <iostream>
+#include <opencv2/opencv.hpp>
 
 using namespace cv;
 using namespace std;
 
-void runFrameDifferencing(VideoCapture& cap){
-    Mat prevFrameGrayscale;
-    Mat currentFrame;
-    Mat diffMask;
-    Mat currentFrameGrayscale;
-    Mat foreground = Mat::zeros(currentFrame.size(), currentFrame.type());
-    
-    cap>>currentFrame;
-    cvtColor(currentFrame, prevFrameGrayscale, COLOR_BGR2GRAY);
+void runFrameDifferencing(VideoCapture& cap) {
+    Mat prevGray, currentFrame, currentGray;
+    Mat diffMask, foreground;
 
-    while(1){
-        cap>>currentFrame;
+    // Capture the first frame
+    cap >> currentFrame;
+    if (currentFrame.empty()) {
+        cerr << "Error: Could not read the first frame." << endl;
+        return;
+    }
 
-        if(currentFrame.empty()){
-            break;
-        }
+    cvtColor(currentFrame, prevGray, COLOR_BGR2GRAY);
 
-        cvtColor(currentFrame, currentFrameGrayscale, COLOR_BGR2GRAY);
+    // Create a resizable window for display
+    namedWindow("Frame Differencing", WINDOW_NORMAL);
+    resizeWindow("Frame Differencing", 640, 480);
 
-        //diff mask is created and modified to avodi pixel errors 
+    // Prepare foreground mask (same size as the input frame)
+    foreground = Mat::zeros(currentFrame.size(), currentFrame.type());
 
-        absdiff(prevFrameGrayscale,currentFrameGrayscale,diffMask);
-        threshold(diffMask,diffMask, 10,255,THRESH_BINARY);
-        //erode(diffMask, diffMask, getStructuringElement(MORPH_ERODE,Size(10,10)));
-        //dilate(diffMask, diffMask, getStructuringElement(MORPH_ELLIPSE,Size(5,5)));
-        morphologyEx(diffMask, diffMask, MORPH_CLOSE, getStructuringElement(MORPH_ELLIPSE, Size(7,7)));
-        //apply the mask
-        foreground.setTo(Scalar(0,0,0));
-        bitwise_and(currentFrame,currentFrame, foreground, diffMask);
+    while (true) {
+        cap >> currentFrame;
+        if (currentFrame.empty()) break;
 
-        imshow("Frame Differencing", foreground);
+        // Convert current frame to grayscale
+        cvtColor(currentFrame, currentGray, COLOR_BGR2GRAY);
 
-        char c= (char) waitKey(25);
+        // Compute frame difference
+        absdiff(prevGray, currentGray, diffMask);
 
-        if(c==27){
-            break;
-        }
+        // Threshold to get binary foreground mask
+        threshold(diffMask, diffMask, 10, 255, THRESH_BINARY);
 
-        prevFrameGrayscale = currentFrameGrayscale.clone();
+        // Clean up noise with morphological closing
+        morphologyEx(diffMask, diffMask, MORPH_CLOSE,
+                     getStructuringElement(MORPH_ELLIPSE, Size(7, 7)));
 
+        // Apply mask to original frame
+        foreground.setTo(Scalar(0, 0, 0));
+        bitwise_and(currentFrame, currentFrame, foreground, diffMask);
+
+        // Resize frame for display without changing processing resolution
+        Mat displayFrame;
+        resize(foreground, displayFrame, Size(640, 480));
+        imshow("Frame Differencing", displayFrame);
+
+        // Exit on ESC key
+        char key = (char)waitKey(25);
+        if (key == 27) break;
+
+        // Swap current and previous gray frames for next iteration
+        std::swap(prevGray, currentGray);
     }
 }
